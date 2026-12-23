@@ -463,55 +463,6 @@
         letter-spacing: 0.12em;
     }
 
-    .hgui-console-launch {
-        width: 28px;
-        height: 28px;
-        padding: 0;
-
-        display: grid;
-        place-items: center;
-
-        appearance: none;
-        border: 1px solid transparent;
-        border-radius: 5px;
-
-        background: transparent;
-        color: var(--term-muted);
-
-        cursor: pointer;
-
-        transition:
-            background 120ms ease,
-            color 120ms ease,
-            border-color 120ms ease,
-            transform 120ms ease;
-    }
-
-    .hgui-console-launch:hover {
-        color: var(--term-accent);
-        background: rgba(121, 200, 255, 0.07);
-        border-color: rgba(121, 200, 255, 0.13);
-    }
-
-    .hgui-console-launch:active {
-        transform: translateY(1px);
-    }
-
-    .hgui-console-launch:focus-visible {
-        outline: 1px solid var(--term-accent);
-        outline-offset: 1px;
-    }
-
-    .hgui-console-launch svg {
-        width: 15px;
-        height: 15px;
-        fill: none;
-        stroke: currentColor;
-        stroke-width: 1.6;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-    }
-
     .hgui-console-content {
         min-height: 0;
         flex: 1;
@@ -887,17 +838,6 @@
 
             <div class="hgui-console-title-actions">
                 <span class="hgui-console-mode">ATTACHED</span>
-
-                <button
-                    class="hgui-console-launch"
-                    type="button"
-                    aria-label="Detach console"
-                    title="Detach console"
-                >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M14 3h7v7M21 3 12 12M18 13v5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3h5"/>
-                    </svg>
-                </button>
             </div>
         </div>
 
@@ -960,8 +900,6 @@
                 ".hgui-console-highlight",
             );
 
-            const consoleLaunch = consolePage.querySelector(".hgui-console-launch");
-
             const consoleMode = consolePage.querySelector(".hgui-console-mode");
 
             const consoleWindow = document.createElement("div");
@@ -993,17 +931,6 @@
 
         <div class="hgui-console-title-actions">
             <span class="hgui-console-mode">DETACHED</span>
-
-            <button
-                class="hgui-console-launch"
-                type="button"
-                aria-label="Return console to GUI"
-                title="Return console to GUI"
-            >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M14 3h7v7M21 3 12 12M18 13v5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3h5"/>
-                </svg>
-            </button>
         </div>
 
     </div>
@@ -1014,12 +941,6 @@
             const detachedTitle = consoleWindow.querySelector(
                 ".hgui-console-titlebar",
             );
-
-            const detachedLaunch = consoleWindow.querySelector(
-                ".hgui-console-launch",
-            );
-
-            consoleWindow.appendChild(consoleContent);
 
             let consoleDetached = false;
             let consoleWindowPositioned = false;
@@ -1038,6 +959,10 @@
                 util: {},
                 vfx: {},
             };
+
+            // Initialize empty VFX registry to ensure list command works
+            // even if addBtn hasn't been called for vfx yet
+            window.HGUI_REGISTRY.vfx = window.HGUI_REGISTRY.vfx || {};
 
             const escapeConsoleHtml = (value) =>
                 String(value).replace(
@@ -1605,10 +1530,6 @@
                     consoleWindow.querySelector(".hgui-console-mode").textContent =
                         "DETACHED";
 
-                    consoleLaunch.title = "Return console to GUI";
-
-                    consoleLaunch.setAttribute("aria-label", "Return console to GUI");
-
                     clampConsoleWindow();
 
                     requestAnimationFrame(() => consoleInput.focus());
@@ -1621,10 +1542,6 @@
 
                     consoleMode.textContent = "ATTACHED";
 
-                    consoleLaunch.title = "Detach console";
-
-                    consoleLaunch.setAttribute("aria-label", "Detach console");
-
                     if (page === 3) {
                         requestAnimationFrame(() => consoleInput.focus());
                     }
@@ -1634,10 +1551,6 @@
 
                 resizeToContent();
             };
-
-            consoleLaunch.addEventListener("click", () => setConsoleDetached(true));
-
-            detachedLaunch.addEventListener("click", () => setConsoleDetached(false));
 
             let dragX = 0;
             let dragY = 0;
@@ -1924,24 +1837,6 @@
    justify-content: center;
    position: relative;
    }
-   .hgui-console-launch {
-   position: absolute;
-   right: 0;
-   top: -4px;
-   width: 24px;
-   height: 24px;
-   padding: 2px;
-   border: 1px solid var(--gui-border);
-   border-radius: 4px;
-   background: var(--btn-bg);
-   color: var(--console-text);
-   cursor: pointer;
-   }
-   .hgui-console-launch svg {
-   display: block;
-   width: 100%;
-   height: 100%;
-   }
    .hgui-console-window {
    position: fixed;
    top: 90px;
@@ -1994,14 +1889,31 @@
    `;
             document.head.appendChild(style);
             // --- Add Button Helper ---
-            window.addBtn = (parent, name, callback) => {
+            window.addBtn = (parent, name, callback, off) => {
                 const btn = document.createElement("button");
                 btn.className = "guiBtn";
                 btn.textContent = name;
                 btn.onclick = callback;
-                const grid = parent.querySelector(".btnGrid");
-                if (grid) grid.appendChild(btn);
-                else parent.appendChild(btn);
+                const grid = parent.classList?.contains("btnGrid") ?
+                    parent :
+                    parent.querySelector?.(".btnGrid");
+                const host = grid || parent;
+                host.appendChild(btn);
+                const pageRoot = host.closest?.("#vfxGUI, #utilitiesGUI");
+                if (pageRoot) {
+                    window.HGUI_REGISTRY = window.HGUI_REGISTRY || {
+                        util: {},
+                        vfx: {},
+                    };
+                    const pageKey = pageRoot.id === "vfxGUI" ? "vfx" : "util";
+                    const slug = name.toLowerCase().replace(/[\s-]+/g, "");
+                    window.HGUI_REGISTRY[pageKey][slug] = {
+                        label: name,
+                        on: callback,
+                        off,
+                        el: btn,
+                    };
+                }
                 return btn;
             };
             // Navigation arrows
@@ -2328,6 +2240,8 @@
             resizeToContent();
             moveToPage();
         })();
+        const util = window.util;
+        const vfx = window.vfx;
         // -------------------- IMMUNITY HELPER --------------------
         window.isImmune = function(el) {
             if (!el) return false;
@@ -2436,7 +2350,8 @@
                         vfx: {},
                     };
                 const slug = name.toLowerCase().replace(/[\s-]+/g, "");
-                window.HGUI_REGISTRY.util[slug] = {
+                const pageKey = container.closest("#vfxGUI") ? "vfx" : "util";
+                window.HGUI_REGISTRY[pageKey][slug] = {
                     label: name,
                     on,
                     off,
